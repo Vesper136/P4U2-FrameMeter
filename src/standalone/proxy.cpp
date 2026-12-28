@@ -1,0 +1,133 @@
+// Standalone d3d9 proxy for the frame-meter-only mod. It is not the
+// Improvement Mod: there is no INI, menu, network, palette, training-write or
+// other feature code in this DLL.
+#include <windows.h>
+#include <d3d9.h>
+
+#include <iterator>
+#include <string>
+
+#include "hooks.hpp"
+#include "../win/log.hpp"
+
+namespace {
+HMODULE g_self = nullptr;
+HMODULE g_real = nullptr;
+INIT_ONCE g_once = INIT_ONCE_STATIC_INIT;
+
+std::wstring dirOf(HMODULE m) {
+    wchar_t buf[MAX_PATH * 2];
+    const DWORD n = GetModuleFileNameW(m, buf, static_cast<DWORD>(std::size(buf)));
+    std::wstring s(buf, n);
+    const size_t p = s.find_last_of(L"\\/");
+    return p == std::wstring::npos ? L"." : s.substr(0, p);
+}
+
+BOOL CALLBACK loadReal(PINIT_ONCE, PVOID, PVOID*) {
+    using namespace p4im::win;
+    const std::wstring dir = dirOf(g_self);
+    Log::open(dir + L"\\p4fm.log");
+    Log::line("P4U2 Frame Meter standalone 1.19 loaded");
+    const std::wstring chain = dir + L"\\d3d9_chain.dll";
+    if (GetFileAttributesW(chain.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        g_real = LoadLibraryW(chain.c_str());
+        if (g_real) Log::line("using d3d9_chain.dll");
+    }
+    if (!g_real) {
+        wchar_t sys[MAX_PATH];
+        const UINT n = GetSystemDirectoryW(sys, MAX_PATH);
+        const std::wstring path = std::wstring(sys, n) + L"\\d3d9.dll";
+        g_real = LoadLibraryW(path.c_str());
+    }
+    if (!g_real) Log::line("failed to load the real d3d9.dll");
+    return TRUE;
+}
+
+FARPROC real(const char* name) {
+    InitOnceExecuteOnce(&g_once, loadReal, nullptr, nullptr);
+    return g_real ? GetProcAddress(g_real, name) : nullptr;
+}
+
+template <typename F>
+F realFn(const char* name) {
+    return reinterpret_cast<F>(real(name));
+}
+}  // namespace
+
+extern "C" {
+
+IDirect3D9* WINAPI P4IM_Direct3DCreate9(UINT sdk) {
+    auto fn = realFn<IDirect3D9*(WINAPI*)(UINT)>("Direct3DCreate9");
+    if (!fn) return nullptr;
+    IDirect3D9* d3d = fn(sdk);
+    if (d3d) p4fm::win::hookDirect3D9(d3d, false);
+    return d3d;
+}
+
+HRESULT WINAPI P4IM_Direct3DCreate9Ex(UINT sdk, IDirect3D9Ex** out) {
+    auto fn = realFn<HRESULT(WINAPI*)(UINT, IDirect3D9Ex**)>("Direct3DCreate9Ex");
+    if (!fn) return D3DERR_NOTAVAILABLE;
+    const HRESULT hr = fn(sdk, out);
+    if (SUCCEEDED(hr) && out && *out) p4fm::win::hookDirect3D9(*out, true);
+    return hr;
+}
+
+int WINAPI P4IM_D3DPERF_BeginEvent(D3DCOLOR c, LPCWSTR name) {
+    auto fn = realFn<int(WINAPI*)(D3DCOLOR, LPCWSTR)>("D3DPERF_BeginEvent");
+    return fn ? fn(c, name) : 0;
+}
+int WINAPI P4IM_D3DPERF_EndEvent() {
+    auto fn = realFn<int(WINAPI*)()>("D3DPERF_EndEvent");
+    return fn ? fn() : 0;
+}
+DWORD WINAPI P4IM_D3DPERF_GetStatus() {
+    auto fn = realFn<DWORD(WINAPI*)()>("D3DPERF_GetStatus");
+    return fn ? fn() : 0;
+}
+BOOL WINAPI P4IM_D3DPERF_QueryRepeatFrame() {
+    auto fn = realFn<BOOL(WINAPI*)()>("D3DPERF_QueryRepeatFrame");
+    return fn ? fn() : FALSE;
+}
+void WINAPI P4IM_D3DPERF_SetMarker(D3DCOLOR c, LPCWSTR name) {
+    if (auto fn = realFn<void(WINAPI*)(D3DCOLOR, LPCWSTR)>("D3DPERF_SetMarker")) fn(c, name);
+}
+void WINAPI P4IM_D3DPERF_SetOptions(DWORD o) {
+    if (auto fn = realFn<void(WINAPI*)(DWORD)>("D3DPERF_SetOptions")) fn(o);
+}
+void WINAPI P4IM_D3DPERF_SetRegion(D3DCOLOR c, LPCWSTR name) {
+    if (auto fn = realFn<void(WINAPI*)(D3DCOLOR, LPCWSTR)>("D3DPERF_SetRegion")) fn(c, name);
+}
+void WINAPI P4IM_DebugSetMute() {
+    if (auto fn = realFn<void(WINAPI*)()>("DebugSetMute")) fn();
+}
+int WINAPI P4IM_DebugSetLevel() {
+    auto fn = realFn<int(WINAPI*)()>("DebugSetLevel");
+    return fn ? fn() : 0;
+}
+void* WINAPI P4IM_Direct3DShaderValidatorCreate9() {
+    auto fn = realFn<void*(WINAPI*)()>("Direct3DShaderValidatorCreate9");
+    return fn ? fn() : nullptr;
+}
+void WINAPI P4IM_PSGPError(void* a, int b, unsigned c) {
+    if (auto fn = realFn<void(WINAPI*)(void*, int, unsigned)>("PSGPError")) fn(a, b, c);
+}
+void WINAPI P4IM_PSGPSampleTexture(void* a, unsigned b, float (*c)[4], unsigned d, float (*e)[4]) {
+    if (auto fn = realFn<void(WINAPI*)(void*, unsigned, float(*)[4], unsigned, float(*)[4])>("PSGPSampleTexture"))
+        fn(a, b, c, d, e);
+}
+int WINAPI P4IM_Direct3D9EnableMaximizedWindowedModeShim(UINT v) {
+    auto fn = realFn<int(WINAPI*)(UINT)>("Direct3D9EnableMaximizedWindowedModeShim");
+    return fn ? fn(v) : 0;
+}
+
+}  // extern "C"
+
+BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
+    if (reason == DLL_PROCESS_ATTACH) {
+        g_self = inst;
+        DisableThreadLibraryCalls(inst);
+    } else if (reason == DLL_PROCESS_DETACH) {
+        p4im::win::Log::close();
+    }
+    return TRUE;
+}
