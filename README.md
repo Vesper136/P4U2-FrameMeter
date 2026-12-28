@@ -2,6 +2,7 @@
 
 这是一个独立的 P4U2 帧数表组件。它只负责读取游戏内存并绘制帧表。帧表和 F2 菜单只在练习、回放模式中启用。
 
+下载地址：https://github.com/ren232323/P4U2-FrameMeter/releases/tag/v1
 
 ## 功能
 
