@@ -1,0 +1,11 @@
+* text=auto
+
+*.cpp text
+*.hpp text
+*.def text
+*.md text
+*.txt text
+*.bat text
+*.yml text
+*.dll binary
+*.zip binary
