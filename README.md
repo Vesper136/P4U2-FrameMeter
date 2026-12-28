@@ -1,8 +1,6 @@
-# P4U2 Frame Meter Standalone
+# P4U2 Frame Meter 
 
-> A standalone frame-meter overlay for the Steam version of Persona 4 Arena Ultimax, delivered as a single `d3d9.dll`. It is not part of P4U2 Improvement Mod and does not require it.
-
-这是一个独立的 P4U2 帧数表组件。它只负责读取游戏内存并绘制帧表，不包含 Improvement Mod 的联网、改色、训练写入、暂停/逐帧、Dummy 控制等功能。帧表和 F2 菜单只在练习、回放模式中启用。
+这是一个独立的 P4U2 帧数表组件。它只负责读取游戏内存并绘制帧表。帧表和 F2 菜单只在练习、回放模式中启用。
 
 
 ## 功能
@@ -101,7 +99,7 @@ release/            v1.19 发布包和 SHA256
 
 ## 兼容性
 
-- 仅面向当前 Steam 版 P4U2（与 P4U2 Improvement Mod v26 使用的游戏版本数据一致）。
+- 仅面向当前 Steam 版 P4U2。
 - 非该构建的版本会停止绘制，避免读错地址。
 - 仅训练 / 回放模式显示帧表和 F2 菜单；在线和其他模式不显示。
 - 对游戏内存只读，不写游戏内存。
